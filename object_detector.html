@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Field Scope &mdash; Object Detector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e1c17;
+    --bg-2:#152a22;
+    --panel:#16281f;
+    --panel-2:#1c3226;
+    --cream:#f3ecdb;
+    --line: rgba(243,236,219,.14);
+    --brass:#c9a227;
+    --brass-light:#e6c65c;
+    --rust:#b5563a;
+    --mint:#8fb89b;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(201,162,39,.08), transparent 55%),
+      var(--bg);
+    color:var(--cream);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding: 28px 20px 60px;
+  }
+  @media (prefers-reduced-motion: reduce){ *{animation-duration:.001ms !important; transition-duration:.001ms !important;} }
+
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* HERO */
+  .hero{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    padding: 10px 6px 26px; border-bottom:1px solid var(--line); margin-bottom:26px; flex-wrap:wrap; gap:14px;
+  }
+  .hero-eyebrow{font-family:'JetBrains Mono', monospace; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--brass-light); margin:0 0 10px;}
+  .hero h1{font-family:'Fraunces', serif; font-weight:500; font-size:clamp(30px,4.4vw,50px); margin:0; line-height:1.03; letter-spacing:-.01em;}
+  .hero p{margin:10px 0 0; max-width:480px; color:rgba(243,236,219,.68); font-size:14.5px; line-height:1.55;}
+  .hero-stats{display:flex; gap:24px; font-family:'JetBrains Mono', monospace;}
+  .hero-stats div{text-align:right;}
+  .hero-stats .n{font-size:20px; color:var(--brass-light); display:block;}
+  .hero-stats .l{font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:rgba(243,236,219,.5);}
+
+  .grid{display:grid; grid-template-columns: 1.35fr 1fr; gap:22px; align-items:start;}
+  @media (max-width: 940px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:hidden; box-shadow:0 18px 40px -22px rgba(0,0,0,.6);}
+  .panel-head{padding:18px 22px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; justify-content:space-between;}
+  .panel-head h2{font-family:'Fraunces', serif; font-weight:500; font-size:19px; margin:0;}
+  .panel-head span{font-family:'JetBrains Mono', monospace; font-size:10.5px; color:var(--mint); letter-spacing:.06em;}
+
+  /* SCOPE / IMAGE AREA */
+  .scope{position:relative; padding:22px;}
+  .drop{
+    position:relative; border:1.5px dashed rgba(243,236,219,.28); border-radius:6px;
+    min-height:360px; display:flex; align-items:center; justify-content:center; flex-direction:column;
+    gap:14px; cursor:pointer; transition:border-color .2s ease, background .2s ease; text-align:center; padding:20px;
+    background:rgba(0,0,0,.12);
+  }
+  .drop:hover, .drop.drag{border-color:var(--brass); background:rgba(201,162,39,.06);}
+  .drop svg{opacity:.6;}
+  .drop .cta{font-family:'Fraunces', serif; font-size:19px; color:var(--cream);}
+  .drop .sub{font-size:12.5px; color:rgba(243,236,219,.55); max-width:320px;}
+  .btn-row{display:flex; gap:10px; margin-top:6px; flex-wrap:wrap; justify-content:center;}
+  .btn{
+    font-family:'JetBrains Mono', monospace; font-size:11.5px; letter-spacing:.04em; text-transform:uppercase;
+    padding:9px 16px; border-radius:4px; border:1px solid var(--brass); color:var(--brass-light);
+    background:transparent; cursor:pointer; transition:all .15s ease;
+  }
+  .btn:hover{background:var(--brass); color:#1a1608;}
+  .btn.secondary{border-color:rgba(243,236,219,.3); color:rgba(243,236,219,.75);}
+  .btn.secondary:hover{background:rgba(243,236,219,.12); color:var(--cream);}
+  .btn:disabled{opacity:.4; cursor:not-allowed;}
+
+  #stage-wrap{display:none; position:relative;}
+  #stage-wrap.active{display:block;}
+  .stage{position:relative; width:100%; border-radius:6px; overflow:hidden; background:#000;}
+  .stage img, .stage video{display:block; width:100%; height:auto;}
+  .stage canvas{position:absolute; top:0; left:0; width:100%; height:100%;}
+
+  .scope-toolbar{display:flex; justify-content:space-between; align-items:center; margin-top:14px; gap:14px; flex-wrap:wrap;}
+  .thresh{display:flex; align-items:center; gap:10px; font-family:'JetBrains Mono', monospace; font-size:11.5px; color:rgba(243,236,219,.7);}
+  input[type=range]{-webkit-appearance:none; width:140px; height:3px; border-radius:2px; background:rgba(243,236,219,.25); outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:13px; height:13px; border-radius:50%; background:var(--brass); border:2px solid var(--bg); cursor:pointer;}
+
+  input[type=file]{display:none;}
+
+  .scanning{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:10px;
+    background:rgba(14,28,23,.72); backdrop-filter:blur(1px); z-index:5;
+  }
+  .scanning.active{display:flex;}
+  .scanline{
+    position:absolute; left:0; right:0; height:2px; background:linear-gradient(90deg, transparent, var(--brass-light), transparent);
+    animation:sweep 1.6s linear infinite; box-shadow:0 0 12px var(--brass-light);
+  }
+  @keyframes sweep{ 0%{top:2%;} 100%{top:96%;} }
+  .scanning span{font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--brass-light);}
+
+  /* LOG / SPECIMEN LIST */
+  .log{padding:6px 0 20px;}
+  .log-title{font-family:'JetBrains Mono', monospace; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:rgba(243,236,219,.5); padding:14px 22px 8px;}
+  .empty-log{padding:30px 22px; text-align:center; color:rgba(243,236,219,.45); font-size:13px; line-height:1.6;}
+
+  .spec{
+    display:grid; grid-template-columns: 34px 1fr auto; gap:12px; align-items:center;
+    padding:12px 22px; border-top:1px solid var(--line); transition:background .15s ease; cursor:default;
+  }
+  .spec:hover{background:rgba(243,236,219,.03);}
+  .spec .fig{font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--brass);}
+  .spec .name{font-family:'Fraunces', serif; font-size:16px; color:var(--cream); font-style:italic;}
+  .spec .meta{font-family:'JetBrains Mono', monospace; font-size:10.5px; color:rgba(243,236,219,.5); margin-top:3px;}
+  .spec .conf-wrap{display:flex; flex-direction:column; align-items:flex-end; gap:5px;}
+  .spec .conf{font-family:'JetBrains Mono', monospace; font-size:13px; font-weight:700; color:var(--mint);}
+  .spec .bar-wrap{width:64px; height:4px; background:rgba(243,236,219,.12); border-radius:2px; overflow:hidden;}
+  .spec .bar{height:100%; width:0%; background:var(--mint); transition:width .6s cubic-bezier(.2,.8,.2,1);}
+  .swatch{width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:6px; vertical-align:middle;}
+
+  .footnote{max-width:1180px; margin:26px auto 0; color:rgba(243,236,219,.4); font-size:11px; font-family:'JetBrains Mono', monospace; text-align:center; letter-spacing:.03em;}
+  a.link{color:var(--brass-light);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div>
+      <p class="hero-eyebrow">On-device Computer Vision &middot; COCO-SSD / MobileNet</p>
+      <h1>Field Scope</h1>
+      <p>Point it at a photograph and it identifies what's in frame&mdash;drawn up like specimen cards, right in your browser. Nothing leaves your device.</p>
+    </div>
+    <div class="hero-stats">
+      <div><span class="n">80</span><span class="l">object classes</span></div>
+      <div><span class="n">100%</span><span class="l">runs client-side</span></div>
+      <div><span class="n">&lt;1s</span><span class="l">per scan</span></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- SCOPE PANEL -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>The Scope</h2>
+        <span id="model-status">LOADING MODEL&hellip;</span>
+      </div>
+      <div class="scope">
+        <div class="drop" id="drop">
+          <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#c9a227" stroke-width="1.3"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.6-2.4A2 2 0 0111.2 4h1.6a2 2 0 011.6.8L16 7"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+          <div class="cta">Drop a photograph here</div>
+          <div class="sub">or choose a file / use your camera. JPG or PNG, processed entirely on this device.</div>
+          <div class="btn-row">
+            <button class="btn" id="btn-choose">Choose Image</button>
+            <button class="btn secondary" id="btn-camera">Use Camera</button>
+          </div>
+          <input type="file" id="file-input" accept="image/*">
+        </div>
+
+        <div id="stage-wrap">
+          <div class="stage" id="stage">
+            <img id="img-el" style="display:none;">
+            <video id="video-el" style="display:none;" playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="scanning" id="scanning"><div class="scanline"></div><span>Scanning frame&hellip;</span></div>
+          </div>
+          <div class="scope-toolbar">
+            <div class="thresh">
+              Confidence &ge; <span id="thresh-val">50%</span>
+              <input type="range" id="thresh" min="10" max="90" step="5" value="50">
+            </div>
+            <div class="btn-row" style="margin:0;">
+              <button class="btn secondary" id="btn-shot" style="display:none;">Capture Frame</button>
+              <button class="btn secondary" id="btn-reset">New Image</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOG PANEL -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Specimen Log</h2>
+        <span id="count-tag">0 FOUND</span>
+      </div>
+      <div class="log">
+        <div class="log-title">Detected &mdash; ranked by confidence</div>
+        <div id="log-list">
+          <div class="empty-log">Nothing catalogued yet. Load an image to begin the survey.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footnote">MODEL: COCO-SSD (LITE_MOBILENET_V2) VIA TENSORFLOW.JS &middot; RUNS LOCALLY IN-BROWSER, NO UPLOAD &middot; TRAINED ON THE COCO DATASET (80 CLASSES)</div>
+</div>
+
+<script>
+  function loadScript(src){
+    return new Promise((resolve, reject)=>{
+      const s = document.createElement('script');
+      s.src = src; s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  async function loadWithFallback(primary, fallback){
+    try{ await loadScript(primary); }
+    catch(e){ await loadScript(fallback); }
+  }
+
+  const COLORS = ['#c9a227','#8fb89b','#b5563a','#e6c65c','#6f9a86','#d98a5f'];
+  let model = null;
+  let currentMode = null; // 'image' | 'camera'
+  let rafId = null;
+
+  const els = {
+    drop: document.getElementById('drop'),
+    fileInput: document.getElementById('file-input'),
+    btnChoose: document.getElementById('btn-choose'),
+    btnCamera: document.getElementById('btn-camera'),
+    stageWrap: document.getElementById('stage-wrap'),
+    stage: document.getElementById('stage'),
+    img: document.getElementById('img-el'),
+    video: document.getElementById('video-el'),
+    overlay: document.getElementById('overlay'),
+    scanning: document.getElementById('scanning'),
+    modelStatus: document.getElementById('model-status'),
+    thresh: document.getElementById('thresh'),
+    threshVal: document.getElementById('thresh-val'),
+    btnShot: document.getElementById('btn-shot'),
+    btnReset: document.getElementById('btn-reset'),
+    logList: document.getElementById('log-list'),
+    countTag: document.getElementById('count-tag'),
+  };
+
+  async function init(){
+    try{
+      await loadWithFallback(
+        'https://cdnjs.cloudflare.com/ajax/libs/tensorflow/4.22.0/tf.min.js',
+        'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js'
+      );
+      await loadWithFallback(
+        'https://cdnjs.cloudflare.com/ajax/libs/coco-ssd/2.2.3/coco-ssd.min.js',
+        'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js'
+      );
+      model = await cocoSsd.load({base:'lite_mobilenet_v2'});
+      els.modelStatus.textContent = 'MODEL READY';
+    }catch(e){
+      console.error(e);
+      els.modelStatus.textContent = 'MODEL FAILED TO LOAD';
+      els.modelStatus.style.color = '#b5563a';
+    }
+  }
+  init();
+
+  // ---------- input wiring ----------
+  els.btnChoose.addEventListener('click', ()=> els.fileInput.click());
+  els.drop.addEventListener('click', (e)=>{ if(e.target === els.drop || e.target.classList.contains('sub') || e.target.classList.contains('cta')) els.fileInput.click(); });
+  els.fileInput.addEventListener('change', e=>{ if(e.target.files[0]) loadImageFile(e.target.files[0]); });
+
+  ['dragenter','dragover'].forEach(ev=> els.drop.addEventListener(ev, e=>{ e.preventDefault(); els.drop.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(ev=> els.drop.addEventListener(ev, e=>{ e.preventDefault(); els.drop.classList.remove('drag'); }));
+  els.drop.addEventListener('drop', e=>{
+    const f = e.dataTransfer.files[0];
+    if(f && f.type.startsWith('image/')) loadImageFile(f);
+  });
+
+  els.btnCamera.addEventListener('click', startCamera);
+  els.btnReset.addEventListener('click', resetStage);
+  els.thresh.addEventListener('input', ()=>{
+    els.threshVal.textContent = els.thresh.value + '%';
+    if(currentMode) redrawFromLast();
+  });
+
+  function loadImageFile(file){
+    const url = URL.createObjectURL(file);
+    stopCamera();
+    currentMode = 'image';
+    els.img.src = url;
+    els.img.style.display = 'block';
+    els.video.style.display = 'none';
+    els.btnShot.style.display = 'none';
+    els.drop.style.display = 'none';
+    els.stageWrap.classList.add('active');
+    els.img.onload = ()=>{
+      sizeCanvas(els.img.naturalWidth, els.img.naturalHeight);
+      detect(els.img);
+    };
+  }
+
+  async function startCamera(){
+    stopCamera();
+    currentMode = 'camera';
+    els.img.style.display = 'none';
+    els.video.style.display = 'block';
+    els.drop.style.display = 'none';
+    els.stageWrap.classList.add('active');
+    els.btnShot.style.display = 'inline-block';
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      els.video.srcObject = stream;
+      await els.video.play();
+      sizeCanvas(els.video.videoWidth, els.video.videoHeight);
+      liveLoop();
+    }catch(e){
+      logMessage('Camera unavailable in this environment. Try "Choose Image" instead.');
+      resetStage();
+    }
+  }
+  function stopCamera(){
+    if(els.video.srcObject){
+      els.video.srcObject.getTracks().forEach(t=>t.stop());
+      els.video.srcObject = null;
+    }
+    cancelAnimationFrame(rafId);
+  }
+
+  function sizeCanvas(w,h){
+    els.overlay.width = w; els.overlay.height = h;
+  }
+
+  function resetStage(){
+    stopCamera();
+    currentMode = null;
+    els.stageWrap.classList.remove('active');
+    els.drop.style.display = 'flex';
+    els.fileInput.value = '';
+    clearOverlay();
+    els.logList.innerHTML = '<div class="empty-log">Nothing catalogued yet. Load an image to begin the survey.</div>';
+    els.countTag.textContent = '0 FOUND';
+  }
+
+  function clearOverlay(){
+    const ctx = els.overlay.getContext('2d');
+    ctx.clearRect(0,0,els.overlay.width, els.overlay.height);
+  }
+
+  let lastPredictions = [];
+  async function detect(source){
+    if(!model){ logMessage('Model still loading — try again in a moment.'); return; }
+    els.scanning.classList.add('active');
+    const preds = await model.detect(source);
+    els.scanning.classList.remove('active');
+    lastPredictions = preds;
+    drawAndLog(preds);
+  }
+
+  function redrawFromLast(){
+    drawAndLog(lastPredictions);
+  }
+
+  function drawAndLog(preds){
+    const minConf = els.thresh.value / 100;
+    const filtered = preds.filter(p=>p.score >= minConf).sort((a,b)=>b.score-a.score);
+    const ctx = els.overlay.getContext('2d');
+    clearOverlay();
+
+    filtered.forEach((p, i)=>{
+      const color = COLORS[i % COLORS.length];
+      drawBracketBox(ctx, p.bbox, color);
+    });
+
+    els.countTag.textContent = filtered.length + ' FOUND';
+    if(filtered.length === 0){
+      els.logList.innerHTML = '<div class="empty-log">No specimens above the current confidence threshold.</div>';
+      return;
+    }
+    els.logList.innerHTML = '';
+    filtered.forEach((p,i)=>{
+      const color = COLORS[i % COLORS.length];
+      const row = document.createElement('div');
+      row.className = 'spec';
+      row.innerHTML = `
+        <span class="fig">${String(i+1).padStart(2,'0')}</span>
+        <div>
+          <div class="name"><span class="swatch" style="background:${color}"></span>${cap(p.class)}</div>
+          <div class="meta">bbox ${Math.round(p.bbox[2])}×${Math.round(p.bbox[3])}px</div>
+        </div>
+        <div class="conf-wrap">
+          <span class="conf">${(p.score*100).toFixed(1)}%</span>
+          <div class="bar-wrap"><div class="bar" style="background:${color}"></div></div>
+        </div>
+      `;
+      els.logList.appendChild(row);
+      requestAnimationFrame(()=>{ row.querySelector('.bar').style.width = (p.score*100).toFixed(0)+'%'; });
+    });
+  }
+
+  function drawBracketBox(ctx, [x,y,w,h], color){
+    const len = Math.min(w,h) * 0.18;
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, w*0.006); ctx.lineCap='round';
+    const corners = [
+      [[x,y+len],[x,y],[x+len,y]],
+      [[x+w-len,y],[x+w,y],[x+w,y+len]],
+      [[x,y+h-len],[x,y+h],[x+len,y+h]],
+      [[x+w-len,y+h],[x+w,y+h],[x+w,y+h-len]],
+    ];
+    corners.forEach(pts=>{
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = color+'55';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x,y,w,h);
+  }
+
+  function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+  function logMessage(msg){
+    els.logList.innerHTML = `<div class="empty-log">${msg}</div>`;
+  }
+
+  async function liveLoop(){
+    if(currentMode !== 'camera' || !els.video.srcObject) return;
+    if(model){
+      const preds = await model.detect(els.video);
+      lastPredictions = preds;
+      drawAndLog(preds);
+    }
+    rafId = requestAnimationFrame(()=>setTimeout(liveLoop, 250));
+  }
+</script>
+</body>
+</html>
